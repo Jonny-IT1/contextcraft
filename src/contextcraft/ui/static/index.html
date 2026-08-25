@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ContextCraft Studio — AI Codebase Context Packer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col antialiased">
+
+  <!-- Navigation Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <div class="bg-gradient-to-tr from-indigo-600 to-violet-500 p-2 rounded-lg text-white shadow-lg shadow-indigo-500/20">
+        <i class="fa-solid fa-boxes-packing text-xl"></i>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">ContextCraft</h1>
+        <p class="text-xs text-slate-400">Next-Gen AI Codebase Context Packer & Token Budgeter</p>
+      </div>
+    </div>
+
+    <!-- Active Root Dir Indicator -->
+    <div class="hidden md:flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300">
+      <i class="fa-solid fa-folder-open text-indigo-400"></i>
+      <span id="rootDirDisplay" class="font-mono truncate max-w-md">Loading directory...</span>
+    </div>
+
+    <!-- Right Quick Actions -->
+    <div class="flex items-center space-x-3">
+      <button onclick="copyToClipboard()" id="copyBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 py-2 rounded-lg text-sm transition-all flex items-center space-x-2 shadow-md shadow-indigo-600/30">
+        <i class="fa-solid fa-copy"></i>
+        <span>Copy Prompt</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Grid Layout -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Controls & Configuration -->
+    <section class="lg:col-span-4 flex flex-col space-y-6">
+      
+      <!-- Token Budget Meter Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Token Budget Meter</h2>
+          <span id="selectedCountBadge" class="bg-indigo-500/20 text-indigo-400 text-xs px-2.5 py-1 rounded-full font-medium">0 files selected</span>
+        </div>
+
+        <div class="flex items-baseline justify-between">
+          <div>
+            <span id="tokenCounter" class="text-3xl font-extrabold text-white">0</span>
+            <span class="text-sm text-slate-400 ml-1">tokens</span>
+          </div>
+          <div class="text-xs text-slate-400 font-mono" id="tokenMaxRatio">Target: Unlimited</div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
+          <div id="tokenProgressBar" class="bg-gradient-to-r from-indigo-500 to-violet-500 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Settings & Format Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm space-y-5">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-3">Prompt Settings</h2>
+
+        <!-- AST Signatures Mode -->
+        <div class="flex items-center justify-between">
+          <div>
+            <label for="astToggle" class="text-sm font-medium text-slate-200 cursor-pointer">AST Signatures Only</label>
+            <p class="text-xs text-slate-400">Strips function bodies, saves ~80% tokens</p>
+          </div>
+          <input type="checkbox" id="astToggle" onchange="updatePrompt()" class="w-5 h-5 accent-indigo-600 rounded cursor-pointer">
+        </div>
+
+        <!-- Output Format -->
+        <div>
+          <label class="block text-sm font-medium text-slate-200 mb-2">Output Format</label>
+          <select id="formatSelect" onchange="updatePrompt()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="markdown" selected>Markdown (`### File` + code blocks)</option>
+            <option value="xml">XML (`<file path="...">` tags)</option>
+            <option value="json">Structured JSON</option>
+          </select>
+        </div>
+
+        <!-- Include Tree -->
+        <div class="flex items-center justify-between">
+          <label for="treeToggle" class="text-sm font-medium text-slate-200 cursor-pointer">Include Directory Tree</label>
+          <input type="checkbox" id="treeToggle" checked onchange="updatePrompt()" class="w-5 h-5 accent-indigo-600 rounded cursor-pointer">
+        </div>
+
+        <!-- Token Budget Limit -->
+        <div>
+          <label class="block text-sm font-medium text-slate-200 mb-1">Token Limit (Optional)</label>
+          <input type="number" id="maxTokensInput" placeholder="e.g. 100000" onchange="updatePrompt()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 font-mono">
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: File Selection Tree & Live Preview -->
+    <section class="lg:col-span-8 flex flex-col space-y-6">
+
+      <!-- File Selection Box -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm flex flex-col min-h-[480px]">
+        
+        <!-- Search & Filter Header -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-slate-800">
+          <div class="relative w-full sm:w-72">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-500 text-xs"></i>
+            <input type="text" id="searchInput" oninput="filterFiles()" placeholder="Filter files (e.g. .py, src/)..." class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+          </div>
+
+          <div class="flex items-center space-x-2 text-xs">
+            <button onclick="selectAll(true)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 text-slate-300">Select All</button>
+            <button onclick="selectAll(false)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 text-slate-300">Deselect All</button>
+          </div>
+        </div>
+
+        <!-- File List Container -->
+        <div id="fileTreeContainer" class="flex-1 overflow-y-auto max-h-[420px] mt-4 space-y-1 pr-2 font-mono text-xs">
+          <div class="text-slate-500 text-center py-12">Loading codebase files...</div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 border border-indigo-500/50 text-indigo-200 px-4 py-3 rounded-lg shadow-xl hidden transition-all flex items-center space-x-3">
+    <i class="fa-solid fa-circle-check text-indigo-400 text-lg"></i>
+    <span id="toastMsg" class="text-sm font-medium">Prompt copied to clipboard!</span>
+  </div>
+
+  <script>
+    let filesState = [];
+    let selectedSet = new Set();
+    let currentPackedPrompt = "";
+
+    async function loadFiles() {
+      try {
+        const res = await fetch('/api/files');
+        const data = await res.json();
+        document.getElementById('rootDirDisplay').innerText = data.root_dir;
+        filesState = data.files;
+
+        // Select non-binary files by default
+        selectedSet.clear();
+        filesState.forEach(f => {
+          if (!f.is_binary) selectedSet.add(f.rel_path);
+        });
+
+        renderFileList();
+        updatePrompt();
+      } catch (err) {
+        console.error('Failed to load files:', err);
+      }
+    }
+
+    function renderFileList() {
+      const container = document.getElementById('fileTreeContainer');
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      container.innerHTML = '';
+
+      const filtered = filesState.filter(f => f.rel_path.toLowerCase().includes(query));
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="text-slate-500 text-center py-8">No matching files found.</div>';
+        return;
+      }
+
+      filtered.forEach(f => {
+        const isChecked = selectedSet.has(f.rel_path);
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between p-2 rounded hover:bg-slate-800/60 cursor-pointer ${isChecked ? 'bg-indigo-950/20' : ''}`;
+        
+        row.innerHTML = `
+          <div class="flex items-center space-x-3 truncate">
+            <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleFile('${f.rel_path}')" class="w-4 h-4 accent-indigo-600 rounded">
+            <i class="${getFileIcon(f.extension)} text-slate-400 text-sm"></i>
+            <span class="truncate ${isChecked ? 'text-indigo-200 font-semibold' : 'text-slate-300'}">${f.rel_path}</span>
+          </div>
+          <div class="flex items-center space-x-3 text-slate-500 font-mono text-[11px] flex-shrink-0">
+            <span>${formatBytes(f.size)}</span>
+            <span class="bg-slate-800 px-2 py-0.5 rounded text-indigo-400 border border-slate-700">~${f.estimated_tokens} tokens</span>
+          </div>
+        `;
+
+        row.onclick = (e) => {
+          if (e.target.tagName !== 'INPUT') {
+            toggleFile(f.rel_path);
+          }
+        };
+
+        container.appendChild(row);
+      });
+    }
+
+    function getFileIcon(ext) {
+      if (['.py'].includes(ext)) return 'fa-brands fa-python text-amber-400';
+      if (['.js', '.ts', '.jsx', '.tsx'].includes(ext)) return 'fa-brands fa-js text-yellow-400';
+      if (['.json', '.yaml', '.yml', '.toml'].includes(ext)) return 'fa-solid fa-code text-emerald-400';
+      if (['.md', '.txt'].includes(ext)) return 'fa-solid fa-file-lines text-sky-400';
+      return 'fa-solid fa-file-code';
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function toggleFile(path) {
+      if (selectedSet.has(path)) {
+        selectedSet.delete(path);
+      } else {
+        selectedSet.add(path);
+      }
+      renderFileList();
+      updatePrompt();
+    }
+
+    function selectAll(select) {
+      if (select) {
+        filesState.forEach(f => { if (!f.is_binary) selectedSet.add(f.rel_path); });
+      } else {
+        selectedSet.clear();
+      }
+      renderFileList();
+      updatePrompt();
+    }
+
+    function filterFiles() {
+      renderFileList();
+    }
+
+    async function updatePrompt() {
+      const selectedPaths = Array.from(selectedSet);
+      document.getElementById('selectedCountBadge').innerText = `${selectedPaths.length} files selected`;
+
+      if (selectedPaths.length === 0) {
+        document.getElementById('tokenCounter').innerText = '0';
+        document.getElementById('tokenProgressBar').style.width = '0%';
+        currentPackedPrompt = "";
+        return;
+      }
+
+      const payload = {
+        file_paths: selectedPaths,
+        output_format: document.getElementById('formatSelect').value,
+        signatures_only: document.getElementById('astToggle').checked,
+        include_tree: document.getElementById('treeToggle').checked,
+        max_tokens: parseInt(document.getElementById('maxTokensInput').value) || null
+      };
+
+      try {
+        const res = await fetch('/api/pack', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        currentPackedPrompt = data.prompt;
+        const tokens = data.total_tokens;
+
+        document.getElementById('tokenCounter').innerText = tokens.toLocaleString();
+
+        const limit = payload.max_tokens || 128000;
+        const pct = Math.min(100, Math.round((tokens / limit) * 100));
+        document.getElementById('tokenProgressBar').style.width = pct + '%';
+      } catch (err) {
+        console.error('Failed to update prompt:', err);
+      }
+    }
+
+    async function copyToClipboard() {
+      if (!currentPackedPrompt) {
+        showToast('No files selected to copy!', true);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(currentPackedPrompt);
+        showToast('Packed prompt copied to clipboard!');
+      } catch (err) {
+        showToast('Failed to copy prompt.', true);
+      }
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      toastMsg.innerText = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    // Initialize on load
+    loadFiles();
+  </script>
+</body>
+</html>
