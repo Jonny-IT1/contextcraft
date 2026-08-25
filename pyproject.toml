@@ -46,6 +46,6 @@ dev = [
 contextcraft = "contextcraft.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/Jonas-IT/contextcraft"
-Repository = "https://github.com/Jonas-IT/contextcraft"
-Issues = "https://github.com/Jonas-IT/contextcraft/issues"
+Homepage = "https://github.com/Jonny-IT1/contextcraft"
+Repository = "https://github.com/Jonny-IT1/contextcraft"
+Issues = "https://github.com/Jonny-IT1/contextcraft/issues"
